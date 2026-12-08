@@ -1,0 +1,21 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: jenkins-deployer-role
+rules:
+- apiGroups: ["", "apps", "autoscaling", "policy", "networking.k8s.io", "monitoring.coreos.com"]
+  resources: ["namespaces", "deployments", "services", "horizontalpodautoscalers", "poddisruptionbudgets", "ingresses", "pods", "pods/exec", "pods/log", "servicemonitors", "secrets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: jenkins-deployer-binding
+subjects:
+- kind: ServiceAccount
+  name: jenkins
+  namespace: jenkins
+roleRef:
+  kind: ClusterRole
+  name: jenkins-deployer-role
+  apiGroup: rbac.authorization.k8s.io

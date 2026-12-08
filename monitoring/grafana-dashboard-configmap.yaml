@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: python-app-grafana-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"   # sidecar picks this up automatically
+data:
+  python-app-dashboard.json: |
+    {
+      "title": "Python App — Production",
+      "uid": "python-app-prod",
+      "schemaVersion": 38,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-3h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Request Rate (req/s)",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "targets": [{
+            "expr": "sum(rate(http_requests_total{namespace=\"python-app\"}[5m]))",
+            "legendFormat": "req/s"
+          }],
+          "options": { "colorMode": "background", "graphMode": "area" }
+        },
+        {
+          "id": 2,
+          "title": "Error Rate (%)",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "targets": [{
+            "expr": "sum(rate(http_requests_total{namespace=\"python-app\",status_code=~\"5..\"}[5m])) / sum(rate(http_requests_total{namespace=\"python-app\"}[5m])) * 100",
+            "legendFormat": "error %"
+          }],
+          "options": { "colorMode": "background" },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": 0 },
+                  { "color": "yellow", "value": 1 },
+                  { "color": "red", "value": 5 }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 3,
+          "title": "p95 Latency (s)",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "targets": [{
+            "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace=\"python-app\"}[5m])) by (le))",
+            "legendFormat": "p95"
+          }]
+        },
+        {
+          "id": 4,
+          "title": "Available Replicas",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "targets": [{
+            "expr": "kube_deployment_status_replicas_available{namespace=\"python-app\",deployment=\"python-app\"}",
+            "legendFormat": "replicas"
+          }]
+        },
+        {
+          "id": 5,
+          "title": "Request Rate by Endpoint",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "targets": [{
+            "expr": "sum by (endpoint) (rate(http_requests_total{namespace=\"python-app\"}[5m]))",
+            "legendFormat": "{{ endpoint }}"
+          }]
+        },
+        {
+          "id": 6,
+          "title": "Latency Percentiles",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{namespace=\"python-app\"}[5m])) by (le))",
+              "legendFormat": "p50"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace=\"python-app\"}[5m])) by (le))",
+              "legendFormat": "p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{namespace=\"python-app\"}[5m])) by (le))",
+              "legendFormat": "p99"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "CPU Usage",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+          "targets": [{
+            "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"python-app\",container=\"python-app\"}[5m]))",
+            "legendFormat": "{{ pod }}"
+          }]
+        },
+        {
+          "id": 8,
+          "title": "Memory Usage",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+          "targets": [{
+            "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"python-app\",container=\"python-app\"})",
+            "legendFormat": "{{ pod }}"
+          }],
+          "fieldConfig": {
+            "defaults": { "unit": "bytes" }
+          }
+        }
+      ]
+    }

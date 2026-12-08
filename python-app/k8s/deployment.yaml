@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: python-app
+  namespace: python-app
+  labels:
+    app: python-app
+    version: "1.0.0"
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: python-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0    # zero-downtime deployments
+  template:
+    metadata:
+      labels:
+        app: python-app
+      annotations:
+        # Prometheus auto-discovery (pod-level scraping)
+        prometheus.io/scrape: "true"
+        prometheus.io/port:   "5000"
+        prometheus.io/path:   "/metrics"
+    spec:
+      # ── Security ──────────────────────────────────────────────────────────
+      securityContext:
+        runAsNonRoot: true
+        runAsUser:    1001
+        fsGroup:      1001
+
+      # ── Topology spread for HA ─────────────────────────────────────────────
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: python-app
+
+      containers:
+        - name: python-app
+          # IMAGE_PLACEHOLDER is replaced by Jenkinsfile during deployment
+          image: IMAGE_PLACEHOLDER
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 5000
+
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: APP_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['version']
+            - name: PROMETHEUS_MULTIPROC_DIR
+              value: /tmp/prometheus_multiproc
+            - name: VAPI_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vapi-secrets
+                  key: VAPI_PUBLIC_KEY
+            - name: VAPI_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vapi-secrets
+                  key: VAPI_PRIVATE_KEY
+            - name: VAPI_ASSISTANT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vapi-secrets
+                  key: VAPI_ASSISTANT_ID
+
+          volumeMounts:
+            - name: prometheus-multiproc
+              mountPath: /tmp/prometheus_multiproc
+
+          # ── Probes ──────────────────────────────────────────────────────────
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds:       20
+            failureThreshold:    3
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds:       10
+            failureThreshold:    3
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            failureThreshold:    12
+            periodSeconds:       5
+
+          # ── Resources ───────────────────────────────────────────────────────
+          resources:
+            requests:
+              cpu:    "200m"
+              memory: "256Mi"
+            limits:
+              cpu:    "500m"
+              memory: "512Mi"
+
+          # ── Security ────────────────────────────────────────────────────────
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem:   false   # gunicorn needs /tmp writes
+            capabilities:
+              drop: ["ALL"]
+
+      volumes:
+        - name: prometheus-multiproc
+          emptyDir: {}
+
+      # ── Pod disruption ─────────────────────────────────────────────────────
+      terminationGracePeriodSeconds: 30

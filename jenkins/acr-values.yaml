@@ -1,0 +1,11 @@
+controller:
+  jenkinsUrl: "http://"
+  JCasC:
+    configScripts:
+      acr-config: |
+        jenkins:
+          globalNodeProperties:
+            - envVars:
+                env:
+                  - key: ACR_LOGIN_SERVER
+                    value: "acrjenkinsctl7856.azurecr.io"

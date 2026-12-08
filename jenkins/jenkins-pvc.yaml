@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-pvc
+  namespace: jenkins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: managed-premium   # Azure Premium SSD (SSD-backed, fast I/O)
+  resources:
+    requests:
+      storage: 50Gi

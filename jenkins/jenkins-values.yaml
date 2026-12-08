@@ -1,0 +1,112 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# Jenkins Helm Values — Production AKS deployment
+# ══════════════════════════════════════════════════════════════════════════════
+
+controller:
+  # ── Credentials ─────────────────────────────────────────────────────────────
+  admin:
+    username: "admin"
+    password: "JenkinsAdmin@Prod2024!"
+
+  # ── Image ────────────────────────────────────────────────────────────────────
+  image:
+    registry:   "docker.io"
+    repository: "jenkins/jenkins"
+    tag:        ""
+    tagLabel:   "jdk21"  # updated from jdk17 to resolve EOL warning
+  imagePullPolicy: IfNotPresent
+
+  # ── Service ──────────────────────────────────────────────────────────────────
+  serviceType: LoadBalancer
+  servicePort: 8080
+
+  # ── Resources ────────────────────────────────────────────────────────────────
+  resources:
+    requests:
+      cpu:    "1000m"
+      memory: "2Gi"
+    limits:
+      cpu:    "2000m"
+      memory: "4Gi"
+
+  # ── JVM options ──────────────────────────────────────────────────────────────
+  javaOpts: >-
+    -Xms1g
+    -Xmx3g
+    -XX:+UseG1GC
+    -XX:MaxGCPauseMillis=200
+    -Djenkins.install.runSetupWizard=false
+
+  # ── Plugins ──────────────────────────────────────────────────────────────────
+  installPlugins:
+    - kubernetes
+    - workflow-aggregator
+    - git
+    - pipeline-stage-view
+    - blueocean
+    - docker-workflow
+    - prometheus
+    - credentials-binding
+    - github
+    - github-branch-source
+    - build-timeout
+    - timestamper
+    - ws-cleanup
+    - ansicolor
+    - junit
+    - coverage
+    - pipeline-utility-steps
+    - configuration-as-code
+
+  # If set to false, Jenkins will download the minimum required version of all dependencies.
+  installLatestPlugins: true
+  prometheus:
+    enabled: true
+
+  # ── Ingress ──────────────────────────────────────────────────────────────────
+  ingress:
+    enabled: false
+
+  # ── Init scripts ─────────────────────────────────────────────────────────────
+  initScripts:
+    disable-setup-wizard: |
+      import jenkins.model.*
+      Jenkins.instance.setNumExecutors(0)
+
+  # ── Config as Code ───────────────────────────────────────────────────────────
+  JCasC:
+    defaultConfig: true
+
+  # ── Security ─────────────────────────────────────────────────────────────────
+  podSecurityContextOverride:
+    runAsUser:    1000
+    runAsGroup:   1000
+    fsGroup:      1000
+
+# ── Agent ──────────────────────────────────────────────────────────────────────
+agent:
+  enabled: true
+  containerCap: 10
+  resources:
+    requests:
+      cpu:    "500m"
+      memory: "1Gi"
+    limits:
+      cpu:    "2000m"
+      memory: "4Gi"
+
+# ── Persistence ────────────────────────────────────────────────────────────────
+persistence:
+  enabled: true
+  existingClaim: jenkins-pvc
+
+# ── RBAC ───────────────────────────────────────────────────────────────────────
+rbac:
+  create: true
+
+serviceAccount:
+  create: true
+  name: jenkins
+
+networkPolicy:
+  enabled: false

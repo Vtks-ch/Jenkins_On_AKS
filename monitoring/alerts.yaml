@@ -1,0 +1,113 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: python-app-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+
+    # ── Application-level alerts ──────────────────────────────────────────────
+    - name: python-app.application
+      rules:
+
+        - alert: HighHTTPErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="python-app", status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{namespace="python-app"}[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            team:     backend
+          annotations:
+            summary:     "High HTTP 5xx error rate in python-app"
+            description: "Error rate is {{ $value | humanizePercentage }} (threshold 5%)"
+
+        - alert: HighRequestLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket{namespace="python-app"}[5m]))
+              by (le, endpoint)
+            ) > 1.0
+          for: 5m
+          labels:
+            severity: warning
+            team:     backend
+          annotations:
+            summary:     "High p95 latency on python-app"
+            description: "p95 latency is {{ $value }}s on endpoint {{ $labels.endpoint }}"
+
+        - alert: AppDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="python-app", deployment="python-app"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            team:     backend
+          annotations:
+            summary:     "python-app has 0 available replicas"
+            description: "All pods are down in namespace python-app"
+
+        - alert: PodRestarting
+          expr: |
+            rate(kube_pod_container_status_restarts_total{namespace="python-app"}[15m]) * 60 > 3
+          for: 5m
+          labels:
+            severity: warning
+            team:     backend
+          annotations:
+            summary:     "Pod {{ $labels.pod }} is restarting frequently"
+            description: "Restart rate: {{ $value | humanize }} restarts/min"
+
+    # ── Resource alerts ───────────────────────────────────────────────────────
+    - name: python-app.resources
+      rules:
+
+        - alert: HighCPUUsage
+          expr: |
+            sum(rate(container_cpu_usage_seconds_total{namespace="python-app", container="python-app"}[5m]))
+            /
+            sum(kube_pod_container_resource_limits{namespace="python-app", container="python-app", resource="cpu"})
+            > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary:     "python-app CPU usage above 85%"
+            description: "CPU usage is {{ $value | humanizePercentage }} of limits"
+
+        - alert: HighMemoryUsage
+          expr: |
+            sum(container_memory_working_set_bytes{namespace="python-app", container="python-app"})
+            /
+            sum(kube_pod_container_resource_limits{namespace="python-app", container="python-app", resource="memory"})
+            > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary:     "python-app memory usage above 85%"
+            description: "Memory usage is {{ $value | humanizePercentage }} of limits"
+
+    # ── Jenkins alerts ────────────────────────────────────────────────────────
+    - name: jenkins
+      rules:
+
+        - alert: JenkinsBuildQueueHigh
+          expr: jenkins_queue_size_value > 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary:     "Jenkins build queue is large"
+            description: "{{ $value }} jobs waiting in queue"
+
+        - alert: JenkinsDown
+          expr: up{job="jenkins"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Jenkins is unreachable"

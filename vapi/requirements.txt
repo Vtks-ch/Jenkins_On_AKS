@@ -1,0 +1,10 @@
+Flask==3.0.2
+gunicorn==21.2.0
+prometheus_client==0.19.0
+requests==2.31.0
+python-dotenv==1.0.1
+vapi-python==0.1.0 # Hypothetical Vapi Python SDK
+
+# Testing
+pytest==8.1.1
+pytest-cov==5.0.0

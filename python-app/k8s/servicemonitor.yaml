@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: python-app
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack   # must match Prometheus helm release label
+spec:
+  namespaceSelector:
+    matchNames:
+      - python-app
+  selector:
+    matchLabels:
+      app: python-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
